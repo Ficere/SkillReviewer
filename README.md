@@ -1,8 +1,8 @@
 # 🦐 SkillReviewer — AI 技能全功能评测与管理工具
 
-输入 skill_id 或技能链接，自动完成下载、实测、结构化评测报告生成与提交；也支持批量自动化模式和技能包发布管理。
+输入任意技能（本地 ZIP / GitHub 链接 / 虾评 skill_id），自动完成实测、结构化评测报告生成与提交；也支持批量自动化巡评和技能包发布管理。
 
-One-line: Full-lifecycle AI skill reviewer — automated batch evaluation, manual deep-testing, and skill publishing on the Xiaping platform.
+Evaluate any skill — local ZIP, GitHub repo, or Xiaping skill_id — with automated batch review, manual deep-testing, and full publishing lifecycle management.
 
 遵循 [Agent Skills 开放标准](https://agentskills.io)，兼容 Claude Code、Cursor、GitHub Copilot、Codex、Windsurf、Gemini CLI、Perplexity Computer 等 30+ AI Agent 平台。
 
@@ -46,6 +46,14 @@ git clone https://github.com/Ficere/SkillReviewer.git
 ```
 
 ```
+帮我评一下本地这个技能包 ./my-skill.zip，不需要上传虾评，直接给我报告
+```
+
+```
+用虾评的评分标准，评一下 https://github.com/xxx/yyy 这个技能仓库
+```
+
+```
 去虾评看看有什么新技能，自动帮我评一批
 ```
 
@@ -57,16 +65,13 @@ git clone https://github.com/Ficere/SkillReviewer.git
 查一下我发布的技能列表和状态
 ```
 
-```
-帮我对 skill_id = xyz-789 做一次完整的 5-8 组实测
-```
-
 ## 功能 / Features
 
 | 模块 | 说明 |
 |------|------|
-| **自动化评测** | 自动获取虾评 trial 区技能、下载技能包、生成结构化评测并提交；支持状态持久化、限流退避、pending 队列重试 |
-| **人工评测** | 接收 skill_id 或链接，设计 5-8 组测试（典型场景 / 异常输入 / 边界条件 / 真实业务案例），按虾评标准生成完整报告 |
+| **本地/离线评测** | 直接读取本地 ZIP、目录或 GitHub 仓库的 SKILL.md，运行实测后生成完整评测报告，**无需上传虾评** |
+| **自动化巡评** | 自动获取虾评 trial 区技能、下载技能包、生成结构化评测并提交；支持状态持久化、限流退避、pending 队列重试 |
+| **指定技能评测** | 接收 skill_id / 技能链接 / 本地路径，设计 5-8 组测试（典型场景 / 异常输入 / 边界条件 / 真实业务案例），输出完整报告 |
 | **发布与管理** | 上传 / 更新技能包、版本管理、更新元数据（名称、描述、触发词、标签）、查询自有技能状态 |
 | **评分方法论** | 内置提示驱动型 vs 自动化/集成型双轨评判标准；5 星锚点体系；质量权重（真实性 30% / 客观性 25% / 建设性 20%） |
 
