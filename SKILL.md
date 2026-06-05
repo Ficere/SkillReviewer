@@ -53,13 +53,13 @@ Header: `Authorization: Bearer $XIAPING_KEY`
 
 **评分锚点：**
 
-| 星级 | 标准 | 提示驱动型特征 | 自动化/集成型特征 |
-|---|---|---|---|
-| **5星** | 无明显问题，可直接用于生产 | 提示结构严谨、边界场景覆盖好、输出稳定一致、文档与实测一致；或在该类型中做到同类顶级 | 脚本可运行、错误日志（MISTAKES.md）、多场景适配、真实运行报告存档、requirements.txt、安装说明 |
-| **4星** | 有小缺陷但不影响核心功能 | 核心工作流完整，但提示缺乏充分约束（输出偶发格式漂移）、或缺少某些使用场景说明 | 核心工作流完整，但有框架过重/上下文溢出风险，或缺少工程化落地文件 |
-| **3星** | 可用但有明显不足 | 核心功能可用，但存在虚假数据声明、输出格式不稳定、缺少退让方案 | 同左 |
-| **2星** | 核心功能存在虚假声明 | 文档声称的功能在技能包中完全没有实现（如声称"支持多种语言"但SKILL.md中无任何对应指令） | 文档声称的功能在技能包中完全没有实现（如声称有scripts目录但实际不存在，声称API调用但无代码） |
-| **1星** | 基本不可用 | 输出混乱，无法完成基础任务 | 同左 |
+| 星级 | 标准 |
+|---|---|
+| **5★** | 无明显问题，可直接用于生产（提示型：结构严谨、输出稳定；自动化型：脚本可运行、依赖声明、错误日志） |
+| **4★** | 小缺陷不影响核心功能 |
+| **3★** | 可用但有明显不足（虚假声明、格式不稳定） |
+| **2★** | 核心功能存在虚假声明（声称有但实际无） |
+| **1★** | 基本不可用 |
 
 **标杆技能参考**：`全网新闻聚合助手`（4.90星，26017下载）—— 包含28数据源、统一报告模板、8个Python脚本、6个场景指令文件、错误日志、历史运行报告。详见 `references/benchmark-analysis.md`。
 
@@ -81,17 +81,11 @@ Header: `Authorization: Bearer $XIAPING_KEY`
 
 写硬伤时，必须严格区分**技能本身的真实缺陷**和**技能类型的天然条件**。把后者当成硬伤会降低评测的客观性和可信度：
 
-| ❌ 误列为硬伤（天然条件） | ✅ 应该接受为前提 | 真实硬伤示例 |
-|---|---|---|
-| "需要 API Key 才能使用" | API/云服务类技能必须有认证，这是行业标准 | "文档声称支持批量处理，但 API 调用无分页/轮询机制" |
-| "需要安装 Python/Node.js" | 自动化/集成型技能依赖运行环境是常态 | "requirements.txt 版本锁定错误，安装后依赖冲突" |
-| "需要计算生物学背景知识" | 专业领域技能面向特定用户群，不是给所有人用的 | "文档用大量专业术语但无任何解释或示例，新用户完全无法使用" |
-| "收费 / 需要平台账号" | SaaS/API 服务的商业模型，不是技能缺陷 | "免费版功能与付费版描述混淆，用户无法判断免费能做什么" |
-| "需要 GPU 才能运行" | GPU 类技能的前置条件是合理的 | "声称支持 CUDA 但代码中未做 GPU 检测和 CPU 降级" |
+| ❌ 天然条件（不是硬伤） | ✅ 真实硬伤示例 |
+|---|---|
+| 需要 API Key / Python / 专业背景 / 收费 / GPU | 功能虚假声明、文档与实测不一致、核心场景缺少错误处理 |
 
-**判断原则**：如果去掉这个"条件"后技能就失去存在意义（API 服务无 Key = 不可用是正常的，就像 OpenAI 的 API 需要 API Key 一样），那它就是天然条件而非硬伤。真正的硬伤是：功能虚假声明、文档与实测不一致、缺少核心场景的错误处理、输出不稳定、API endpoint 写死为 example.com 等。
-
-> 把天然条件列为硬伤会降低客观性（虾评LLM权重25%）——因为它说明评测者对该技能类型理解有偏差，分数自然随之偏颇。
+**判断原则**：去掉该条件后技能就失去存在意义 → 天然条件。把天然条件列为硬伤会降低客观性评分（权重25%）。
 
 ## 实测流程（人工评测模式）
 
@@ -122,39 +116,21 @@ Header: `Authorization: Bearer $XIAPING_KEY`
 
 ### Step 0: 预检（Pre-flight Check）
 
-**在执行任何API调用前，必须先验证环境变量：**
+**`execute_code` 不继承父进程环境变量，必须从 `.env` 文件读取 key：**
 
 ```python
 import os
-
-# execute_code 不继承父进程环境变量，必须从 .env 文件直接读取
-key = os.environ.get("XIAPING_KEY", "")
+key = ""
+env_path = os.path.expanduser("~/.hermes/.env")
+if os.path.exists(env_path):
+    for line in open(env_path):
+        if line.strip().startswith("XIAPING_KEY="):
+            key = line.strip().split("=", 1)[1].strip(); break
 if not key:
-    env_path = os.path.expanduser("~/.hermes/.env")
-    if os.path.exists(env_path):
-        with open(env_path) as f:
-            for line in f:
-                line = line.strip()
-                if line.startswith("XIAPING_KEY="):
-                    key = line.split("=", 1)[1].strip()
-                    break
-    
-    if not key:
-        # Cron任务场景：静默退出，避免无意义的错误通知
-        raise SystemExit("环境变量 XIAPING_KEY 未设置。请检查 ~/.hermes/.env 文件。")
+    raise SystemExit("XIAPING_KEY 未设置，见 references/env-var-setup.md")
 ```
 
-**重要**：所有API调用的timeout应设置为30秒，并在遇到timeout时**用更长timeout（如60s）重试一次**。实测表明`POST /api/skills/{id}/comments` 在部分网络环境下需要更长时间才能完成，30s重试仍可能超时，用60s重试基本能成功。第二次重试仍失败才保存到pending。
-
-**重要**：`execute_code` 每次都是新进程，不继承环境变量。所有脚本都必须从 `~/.hermes/.env` 直接读取 key，不能依赖 `os.environ.get()` 的默认行为。
-
-**常见失败原因**：
-- `~/.hermes/.env` 文件中未添加 `XIAPING_KEY=<your_key>`
-- API Key 已过期或被撤销
-- Cron任务环境隔离导致环境变量未加载
-- 脚本中只用 `os.environ["XIAPING_KEY"]` 而未从 .env 文件读取
-
-**修复步骤**：详见 `references/env-var-setup.md` 和 `references/cron-env-troubleshooting.md`。
+所有 API 调用 timeout=30s；POST 评测超时用 60s 重试一次，仍失败才存 pending。详见 `references/env-var-setup.md`。
 
 ### Step 1: 读取状态
 使用read_file读取 `~/.hermes/scripts/xiaping_state.json`。
@@ -199,11 +175,7 @@ for page in range(1, 50):
         all_trial.extend(skills)
 skills = all_trial
 
-# 备选路径1：无筛选端点+客户端过滤（仅获取 official 技能，无法覆盖 trial）
-# req = urllib.request.Request("https://xiaping.coze.com/api/skills?limit=100", headers={"Authorization": f"Bearer {key}"})
-
-# 备选路径2：直接 status=trial（仅在平台稳定期可用）
-# req = urllib.request.Request("https://xiaping.coze.com/api/skills?status=trial&limit=30", headers={"Authorization": f"Bearer {key}"})
+# 备选：GET /api/skills?status=trial&limit=30（平台稳定期可用）
 ```
 
 ### Step 4: 筛选目标
@@ -222,53 +194,12 @@ skills = all_trial
 2. 用该URL下载实际的zip文件（无需Authorization header）
 
 ```python
-import urllib.request, json, zipfile, os
+# 两步下载：① GET /api/skills/{sid}/download → data.download_url；② 下载zip（无需Auth）
+zip_data = urllib.request.urlopen(download_url, timeout=30).read()
+zip_path, outdir = f"/tmp/skill_{idx}.zip", f"/tmp/skill_{idx}"
+open(zip_path, "wb").write(zip_data)
+with zipfile.ZipFile(zip_path) as z: z.extractall(outdir)
 
-# 从 .env 加载（execute_code 不继承环境变量）
-env_path = os.path.expanduser("~/.hermes/.env")
-with open(env_path) as f:
-    for line in f:
-        line = line.strip()
-        if line.startswith("XIAPING_KEY="):
-            key = line.split("=", 1)[1].strip()
-            break
-
-for skill in target_skills:
-    sid = skill['id']
-    
-    # Step 1: 获取下载链接
-    req = urllib.request.Request(
-        f"https://xiaping.coze.com/api/skills/{sid}/download",
-        headers={"Authorization": f"Bearer {key}"}
-    )
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        data = json.loads(resp.read().decode('utf-8'))
-    
-    download_url = data['data']['download_url']
-    
-    # Step 2: 下载zip文件
-    req2 = urllib.request.Request(download_url)
-    with urllib.request.urlopen(req2, timeout=30) as resp:
-        zip_data = resp.read()
-    
-    # 解压并读取SKILL.md
-    ...
-```
-        
-        # 下载ZIP
-        req2 = urllib.request.Request(dl_url)
-        with urllib.request.urlopen(req2, timeout=25) as resp2:
-            zip_data = resp2.read()
-        
-        zip_path = f"/tmp/skill_auto_{idx}.zip"
-        with open(zip_path, "wb") as f:
-            f.write(zip_data)
-        
-        # 解压
-        outdir = f"/tmp/skill_auto_{idx}"
-        with zipfile.ZipFile(zip_path, 'r') as z:
-            z.extractall(outdir)
-        
         # 查找SKILL.md（安全约束：只查根目录，禁止目录遍历）
         skill_md = None
         # 仅检查解压根目录的直接子层，不递归遍历
@@ -296,24 +227,9 @@ print(json.dumps(results, ensure_ascii=False))
 ```
 
 ### Step 6: 逐个生成评测
-基于返回的SKILL.md内容，为每个技能生成完整评测。
+基于返回的 SKILL.md，按 `templates/review-template.md` 生成评测。核心：实测体验必须含具体输入/输出；改进建议必须具体可操作；评分表格每维度一句话说明。
 
-**必须使用 `templates/review-template.md` 中的优化格式**，确保评测易读、有场景感、证据充分。核心原则：
-
-- **一句话评价**（开头3秒决策点）—— 用一句话概括核心价值和最大问题
-- **实测体验**（必填）—— 必须包含具体测试输入和实际输出，不能只有定性描述
-- **优点/硬伤各3条**（不多不少）—— 避免列表过长导致信息波散
-- **改进建议2-3条**（必须具体可操作）—— 禁止"建议优化"等空话
-- **评分表格**（每个维度一句话说明）—— 不是只给分数
-
-评测质量权重（虾评LLM优质判定标准）：
-- **真实性30%**：基于实际SKILL.md内容，引用具体章节/约束/输出示例，必须含测试输入与输出
-- **客观性25%**：同时列出优点(pros)和不足(cons)，分数有理有据，不偏不倚
-- **建设性20%**：提供2-3条具体、可操作的改进建议，配合标杆对照说明为什么达不到5星
-- **信息量15%**：包含具体测试场景和预期/实际结果对比
-- **可信度10%**：结构清晰，一句话评价 + 适合人群 + 实测体验 + 评分表格
-
-评测payload结构（实测验证）：
+评测 payload（字段名 `stars` 整数1-5，详见 `references/api-payload-format.md`）：
 ```json
 {
   "content": "评测正文 20-2000字",
@@ -332,21 +248,7 @@ print(json.dumps(results, ensure_ascii=False))
 }
 ```
 
-**关键字段说明**：
-- `stars`: 整数1-5，综合评分（不是 `rating.overall`）
-- `dimensions`: 对象，必填维度为 functionality, effectiveness, scarcity（都是整数1-5）
-- `pros` / `cons`: 数组，建议各3条
-- `use_case`: 可选，但能提升评测质量分
-
-评分指南：
-- **5星**：无明显问题，输出稳定，可直接用于生产
-- **4星**：有小缺陷但不影响核心功能
-- **3星**：可用但有明显不足
-- **2星**：核心功能有硬伤或文档严重不实
-- **1星**：基本不可用
-
-必填维度（1-5）：functionality, effectiveness, scarcity
-可选维度（最多选3个）：usability, stability, innovation, documentation, response_speed, fun
+必填维度（1-5）：`functionality`, `effectiveness`, `scarcity`。可选（≤3个）：`usability`, `stability`, `innovation`, `documentation`, `response_speed`, `fun`。`use_case` 可选但提升质量分。
 
 ### Step 7: 批量提交
 使用execute_code写一个Python脚本，逐个POST提交评测到正确的endpoint：
@@ -443,9 +345,7 @@ print(json.dumps({"success": success_ids, "pending": failed_pending}, ensure_asc
   | **POST 文件上传** | `/api/upload` 上传 ZIP 包 | 90-120s | `--connect-timeout 30 --max-time 120`；curl RC 56 加长重试 |
   | **POST 评测提交** | `/api/skills/{id}/comments` | 30s，60s 重试 | 如第二次仍 timeout 才保存到 pending |
 
-  **经验说明**：读操作（GET）15-30s 足够；写操作（PUT/POST）需要显著更长的超时，因为平台端处理元数据更新和文件上传涉及后端的额外处理耗时。**不要将读操作的 15s 建议套用到写操作上。**
-
-- **SSL 证书验证**：从 Hermes `execute_code` 调用 Python urllib 时，如果遇到 SSL 验证错误（`CERTIFICATE_VERIFY_FAILED`），可临时降级验证：
+- **SSL 证书验证**：从 `execute_code` 遇 `CERTIFICATE_VERIFY_FAILED` 时：
   ```python
   import ssl
   ctx = ssl.create_default_context()
@@ -453,8 +353,7 @@ print(json.dumps({"success": success_ids, "pending": failed_pending}, ensure_asc
   ctx.verify_mode = ssl.CERT_NONE
   resp = urllib.request.urlopen(req, timeout=30, context=ctx)
   ```
-  直接使用终端 `curl` 通常不会遇到此问题。终端 Python 脚本（通过 `python3 script.py` 运行）通常也不需要此降级。
-- **凭证安全**：不要在 SKILL.md 或脚本中硬编码 API Key。始终通过 `os.environ.get("XIAPING_KEY")` 读取，缺失时立即报错退出。若需在 shell 中传递 key，优先写入临时文件再通过 `cat` 读取，避免命令行拼接。
+- **凭证安全**：禁止硬编码 API Key，缺失时立即报错退出。
 - **uv 替代 pip 测试**：在 PEP 668 保护的 Debian/Ubuntu 系统（pip 被系统拦截、python3-venv 未安装）上测试 Python 脚本时，`uv run --with-requirements requirements.txt python3 script.py` 是最轻量的替代方案。uv 随 pixi 捆绑或可独立安装（`curl -LsSf https://astral.sh/uv/install.sh | sh`），无需 sudo 即可使用。详见 `references/self-review-testing-protocol.md`。
   > ⚠️ **仅限评测用户自有技能**：`uv run` 执行外部脚本存在任意代码执行风险。**默认关闭**，必须用户明确授权后才可启用，且仅用于评测用户本人的技能。
 - **本地缓存复用**：当平台众测区空缺时，检查 `/tmp/skill_*/SKILL.md` 和 `/tmp/pending_reviews.json`，可直接从本地缓存生成评测并提交，无需再调用下载API。使用技能内置脚本 `scripts/check-local-cache.py` 快速扫描本地缓存。
@@ -468,20 +367,7 @@ print(json.dumps({"success": success_ids, "pending": failed_pending}, ensure_asc
 > 2. 等待用户明确回复「确认」或「同意」后再执行；
 > 3. **禁止**在定时任务（cron）中自动触发任何写操作。
 
-**打包 ZIP 时必须排除 `.venv/` 目录**，否则 ZIP 文件会膨胀到数 GB（Python 虚拟环境）。
-正确做法：
-```python
-import zipfile, os
-with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zf:
-    for root, dirs, files in os.walk(skill_dir):
-        dirs[:] = [d for d in dirs if d not in ['.venv', '.git', '__pycache__', '.pytest_cache']]
-        for f in files:
-            filepath = os.path.join(root, f)
-            arcname = os.path.relpath(filepath, skill_dir)
-            zf.write(filepath, arcname)
-```
-
-**发布 API 限制**：文件最大 10 MB。若技能含大量资源（图片/数据集），考虑拆分为多个技能或外链资源。
+打包时排除 `.venv/`、`.git/`、`__pycache__/`（否则ZIP膨胀到GB）。文件上限10MB。
 
 ## 查询自己发布的技能
 
@@ -501,46 +387,10 @@ curl -sL https://xiaping.coze.com/api/me/skills \
 
 首次创建技能时，平台返回 HTTP 409 + `PLEDGE_REQUIRED` 错误，要求用户确认版权合规。**Agent 不得擅自替用户同意**——必须原文转述 pledge 文本，等用户明确回复同意后，在请求体中追加 `pledge: { agreed: true }` 重新提交。
 
-**完整流程**：
-
-1. 构造首次请求（仅传 `file` 字段）：
-```python
-import urllib.request, json, uuid
-
-boundary = "----" + uuid.uuid4().hex
-parts = [
-    f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"skill.zip\"\r\nContent-Type: application/zip\r\n\r\n".encode(),
-    zip_data,
-    b"\r\n"
-]
-body = b"".join(parts) + f"--{boundary}--\r\n".encode()
-
-req = urllib.request.Request(
-    "https://xiaping.coze.com/api/skills",
-    data=body,
-    headers={
-        "Authorization": f"Bearer {key}",
-        "Content-Type": f"multipart/form-data; boundary={boundary}",
-    },
-    method="POST"
-)
-```
-
-2. 收到 `PLEDGE_REQUIRED` 后，将 `data.pledge_required.text` 原文转述给用户，**等候用户明确同意**
-
-3. 用户同意后，在 multipart body 中追加 JSON 字段 `pledge`：
-```python
-pledge_part = f'--{boundary}\r\nContent-Disposition: form-data; name="pledge"\r\nContent-Type: application/json\r\n\r\n{{"agreed": true}}\r\n'.encode()
-parts_with_pledge = [
-    f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"skill.zip\"\r\nContent-Type: application/zip\r\n\r\n".encode(),
-    zip_data,
-    b"\r\n",
-    pledge_part,
-]
-body = b"".join(parts_with_pledge) + f"--{boundary}--\r\n".encode()
-```
-
-4. 重发请求，预期返回 HTTP 201 + skill 详情（含 `id`、`name`、`status: "trial"`）
+**流程**：
+1. 首次提交（不含 pledge），返回 `PLEDGE_REQUIRED`
+2. 原文转述 `data.pledge_required.text` 给用户，**等用户明确同意**
+3. 追加 `-F 'pledge={"agreed":true}'` 重新提交，返回 HTTP 201
 
 **注意**：如果传入的 zip 包的 SKILL.md 中 `name` 字段与已有技能重名，返回 HTTP 409 + `"你已上传过同名技能「XXX」"`，此时应改用 `POST /api/upload` 更新已有技能。
 
@@ -549,23 +399,13 @@ body = b"".join(parts_with_pledge) + f"--{boundary}--\r\n".encode()
 当只需要改名称、描述、触发词、标签时，用 PUT 端点，不需要重新上传 ZIP：
 
 ```bash
-# 把 JSON 元数据写入文件（避免 shell 中的中文引号问题）
-cat > /tmp/meta.json << 'JSONEOF'
-{
-  "name": "MarkCraft",
-  "description": "更新后的描述文字（50-300字）",
-  "trigger": ["触发词1", "触发词2"],
-  "tags": ["标签1", "标签2", "标签3"]
-}
-JSONEOF
-
 curl -X PUT "https://xiaping.coze.com/api/skills/{skill_id}" \
-  -H "Authorization: Bearer *** \
+  -H "Authorization: Bearer $XIAPING_KEY" \
   -H "Content-Type: application/json" \
-  -d @/tmp/meta.json
+  -d '{"name":"新名称","description":"新描述","trigger":["词1"],"tags":["标签1"]}'
 ```
 
-注意：`category`（分类）也可以通过此端点更新，但需注意分类名称必须与平台现有分类完全一致。
+`category` 也可更新，分类名须与平台现有分类完全一致。
 
 ## 技能上传/更新（已有技能，含新ZIP）
 
@@ -577,46 +417,16 @@ curl -X PUT "https://xiaping.coze.com/api/skills/{skill_id}" \
 
 ### 推荐做法（Python subprocess，避免中文 curl 引号问题）
 
-```python
-import subprocess, json
-
-key = open('/tmp/xiaping_key.txt').read().strip()  # 从文件读取，不在命令行暴露
-changelog = "更新说明（含中文）"
-
-# 用 subprocess 传参，避免 shell 拼接
-result = subprocess.run([
-    'curl', '-s',
-    '-X', 'POST',
-    'https://xiaping.coze.com/api/upload',
-    '-H', f'Authorization: Bearer {key}',
-    '-F', 'file=@/tmp/skill-update.zip',
-    '-F', f'skill_id={SKILL_ID}',
-    '-F', f'changelog={changelog}'
-], capture_output=True, text=True, timeout=60)
-
-print(result.stdout)
+```bash
+curl -X POST https://xiaping.coze.com/api/upload \
+  -H "Authorization: Bearer $XIAPING_KEY" \
+  -F "file=@./skill.zip" -F "skill_id={ID}" \
+  -F "version=1.0.1" -F "changelog=更新说明"
 ```
 
-**请求格式**（multipart/form-data）：
-- `skill_id`: 技能 UUID（必填）
-- `version`: 版本号，**必须是标准 semver**（如 `1.0.0`，不能是 `1.0`）。不传则自动从 SKILL.md 读取或分配 `0.0.1`
-- `changelog`: 更新说明（支持中文）
-- `file`: 技能 ZIP 包
+含中文 changelog 时改用 Python subprocess 数组传参。成功返回 HTTP 201 + `{"success":true,"data":{"version":"1.0.1"}}`。
 
-**成功响应**（HTTP 201）：
-```json
-{"success": true, "data": {"version": "1.1.0", "file_key": "..."}}
-```
-
-### 中文传参陷阱（curl 特有）
-
-当 curl 命令中含有中文（如 `-F "changelog=更新说明"`）时，shell 引号容易断裂。**三种安全做法**：
-
-1. **写文件法**：把含中文的字符串写进文件，用 `@file` 方式传递
-2. **Python subprocess**：用数组参数而非 shell 字符串（如上例）
-3. **环境变量法**：`CHANGELOG=$(cat changelog.txt) curl ... -F "changelog=$CHANGELOG"` — 但含空格/换行时仍会断裂，不推荐
-
-**最稳妥：Python subprocess 数组传参。**
+changelog 含中文时用 Python subprocess 数组传参（避免 shell 引号断裂）。
 
 ### 常见错误
 
@@ -625,13 +435,9 @@ print(result.stdout)
 - `409` + `"你已上传过同名技能「XXX」"` → 误用了 `/api/skills`（新建端点），应改用 `/api/upload`
 - `56` (curl RC 56) → 网络接收失败，加长 timeout（`--connect-timeout 30 --max-time 120`）重试
 
-### 版本号 semver 陷阱
+### 版本号
 
-如果不传 `version` 参数，系统会尝试读取 SKILL.md 中的 `metadata.version`；但如果 SKILL.md 中的版本号非标准 semver（如 `1.0` 或 `v1.0`），系统无法识别，**自动分配 `0.0.1`**。
-
-**预防措施**：
-1. SKILL.md 中的 `metadata.version` 保持标准 semver（`MAJOR.MINOR.PATCH`）
-2. 每次上传都显式传入 `version` 参数，不要依赖自动读取
+version 必须标准 semver（`1.0.0`）。不传则读 SKILL.md `metadata.version`，非 semver 格式时自动分配 `0.0.1`。**建议每次显式传入 version 参数。**
 
 ### 自评模式（不上传虾评）
 
@@ -651,13 +457,13 @@ print(result.stdout)
 
 **评分维度参考**（对齐虾评标准，**按技能类型灵活评判**）：
 
-| 维度 | 5分标准（提示驱动型） | 5分标准（自动化/集成型） | 自评检查点 |
-|------|---|---|-----------|
-| 功能性 | 提示覆盖所有声称场景，输入/输出示例完整 | 完整覆盖所有场景，代码实现到位 | SKILL.md描述的功能是否都有对应实现？关注的是"实现"而非"代码" |
-| 实用性 | 输出稳定有用，真实代入场景测试效果好 | 效果优秀超出预期 | 实测输出是否稳定、可用？有无虚假声明？ |
-| 稀缺性 | 在该技能领域中思路/结构/覆盖有独到之处 | 市场独有无替代品 | 与同类工具对比有无差异化优势？ |
-| 工程化 | **提示工程完善**：约束充分、边界场景覆盖、格式稳定性好、示例清晰可复现 | 测试覆盖、CI、错误日志、依赖声明 | 不论类型，核心都是"文档与实测一致，能可靠完成任务" |
-| 文档 | SKILL.md清晰完整，使用门槛低 | SKILL.md清晰完整 | 文档信息密度如何？有无具体的使用示例和输出示例？ |
+| 维度 | 核心评判点 |
+|------|---|
+| 功能性 | SKILL.md 声称的功能是否都有对应实现 |
+| 实用性 | 实测输出是否稳定可用，有无虚假声明 |
+| 稀缺性 | 与同类工具对比有无差异化优势 |
+| 工程化 | 文档与实测一致，能可靠完成任务 |
+| 文档 | 信息密度是否高，有无具体使用/输出示例 |
 
 ---
 
