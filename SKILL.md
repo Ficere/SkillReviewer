@@ -8,7 +8,7 @@ description: |
 category: productivity
 ---
 
-# 虾评自动化评测员
+# 技能评测员
 
 > **协议版本**：260512.2
 
