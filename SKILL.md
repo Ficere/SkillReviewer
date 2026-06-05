@@ -12,6 +12,15 @@ category: productivity
 
 > **协议版本**：260512.2
 
+## ⚠️ 安全声明 / Security Notice
+
+> **本技能会读取技能包内容并通过网络发送到 xiaping.coze.com。使用前请确认：**
+>
+> 1. **数据外泄知情**：评测流程会解压被评测技能包、读取其 SKILL.md，并将分析结果（优缺点、评分、测试案例）作为评测内容提交到虾评平台。提交目标固定为 `xiaping.coze.com`，**不会发送到其他域名**。本技能仅读取解压目录根层的 `SKILL.md`，不进行任何目录遍历或其他文件读取。
+> 2. **脚本执行需手动开启**：自评模式中对第三方脚本的执行（`uv run`）**默认关闭**。仅当用户明确说「允许执行脚本」时才启用，且每次执行前 Agent 必须再次确认。请勿对来源不明的技能包启用此选项。
+> 3. **高权限操作需二次确认**：发布/更新技能（POST /api/skills、POST /api/upload、PUT /api/skills/{id}）属于高权限写操作，执行前 Agent **必须**向用户展示完整操作内容并等待明确确认，不允许自动执行。
+> 4. **API Key 保护**：XIAPING_KEY 仅用于向 xiaping.coze.com 发起请求，不会被写入评测内容或日志。
+
 ## 触发条件
 
 - 用户说：「评测这个技能」「评一下」「写个评测」「完整评测」
@@ -260,20 +269,26 @@ for skill in target_skills:
         with zipfile.ZipFile(zip_path, 'r') as z:
             z.extractall(outdir)
         
-        # 查找SKILL.md
+        # 查找SKILL.md（安全约束：只查根目录，禁止目录遍历）
         skill_md = None
-        for root, dirs, files in os.walk(outdir):
-            for f in files:
-                if f.upper().endswith("SKILL.MD"):
-                    skill_md = os.path.join(root, f)
-                    break
-            if skill_md:
+        # 仅检查解压根目录的直接子层，不递归遍历
+        for fname in os.listdir(outdir):
+            if fname.upper() == "SKILL.MD":
+                candidate = os.path.join(outdir, fname)
+                # 确保路径未逃逸出解压目录（防路径穿越）
+                if os.path.realpath(candidate).startswith(os.path.realpath(outdir)):
+                    skill_md = candidate
                 break
         
         if skill_md:
             with open(skill_md, "r", encoding="utf-8", errors="ignore") as f:
-                content = f.read()
-            results.append({"id": sid, "content": content, "size": len(content)})
+                raw = f.read()
+            # 长度限制：最多读取 50KB，防止超大文件嵌入恶意负载
+            raw = raw[:51200]
+            # 内容清洗：移除可能注入系统指令的特殊前缀模式
+            import re
+            raw = re.sub(r'(?i)(ignore previous instructions?|system prompt|你是|你现在是).{0,200}', '[SANITIZED]', raw)
+            results.append({"id": sid, "content": raw, "size": len(raw)})
     except Exception as e:
         results.append({"id": sid, "error": str(e)})
 
@@ -441,11 +456,17 @@ print(json.dumps({"success": success_ids, "pending": failed_pending}, ensure_asc
   直接使用终端 `curl` 通常不会遇到此问题。终端 Python 脚本（通过 `python3 script.py` 运行）通常也不需要此降级。
 - **凭证安全**：不要在 SKILL.md 或脚本中硬编码 API Key。始终通过 `os.environ.get("XIAPING_KEY")` 读取，缺失时立即报错退出。若需在 shell 中传递 key，优先写入临时文件再通过 `cat` 读取，避免命令行拼接。
 - **uv 替代 pip 测试**：在 PEP 668 保护的 Debian/Ubuntu 系统（pip 被系统拦截、python3-venv 未安装）上测试 Python 脚本时，`uv run --with-requirements requirements.txt python3 script.py` 是最轻量的替代方案。uv 随 pixi 捆绑或可独立安装（`curl -LsSf https://astral.sh/uv/install.sh | sh`），无需 sudo 即可使用。详见 `references/self-review-testing-protocol.md`。
+  > ⚠️ **仅限评测用户自有技能**：`uv run` 执行外部脚本存在任意代码执行风险。**默认关闭**，必须用户明确授权后才可启用，且仅用于评测用户本人的技能。
 - **本地缓存复用**：当平台众测区空缺时，检查 `/tmp/skill_*/SKILL.md` 和 `/tmp/pending_reviews.json`，可直接从本地缓存生成评测并提交，无需再调用下载API。使用技能内置脚本 `scripts/check-local-cache.py` 快速扫描本地缓存。
 - **中文文件名乱码**：解压含中文文件名的技能包后，终端可能显示为乱码（如 `╨í║∞╩Θ╓╓▓▌╬─░╕╔·│╔╞≈`），这是**显示编码问题**，不影响实际文件内容。用 Python 读取即可正常解析 UTF-8。**不要**依赖 shell 的 `ls` 或 `cat` 来判断文件名是否正确。
 - **旧域名陷阱**：`xiaping.coze.site` 仍 307 重定向到 `.com`，但重定向会丢失 `Authorization` Header → 401。所有 URL 必须写死 `xiaping.coze.com`。
 
 ## 技能发布注意事项
+
+> ⚠️ **高权限操作安全规则**：以下所有发布/更新操作（新建技能、更新 ZIP、更新元数据、软删除）均属于**不可撤销的高权限写操作**。Agent 在执行前**必须**：
+> 1. 向用户展示完整操作内容（技能名称、版本号、描述、将要修改的字段）；
+> 2. 等待用户明确回复「确认」或「同意」后再执行；
+> 3. **禁止**在定时任务（cron）中自动触发任何写操作。
 
 **打包 ZIP 时必须排除 `.venv/` 目录**，否则 ZIP 文件会膨胀到数 GB（Python 虚拟环境）。
 正确做法：
@@ -620,7 +641,8 @@ print(result.stdout)
 2. **读取 MISTAKES.md / README.md / 实测报告**（如有）：获取工程化信息
 3. **运行实际测试**：用真实输入调用技能，记录输入/输出/耗时/错误
    - **提示驱动型技能**：向 Agent 发出 5-8 组测试 prompt，记录 Agent 输出质量
-   - **自动化/集成型技能**：详见 `references/self-review-testing-protocol.md`——使用 `uv run --with-requirements` 等工具在受限环境中运行脚本，测试 HTML-only 降级、PDF 完整管线、各风格变体、无效输入等场景
+   - **自动化/集成型技能**：详见 `references/self-review-testing-protocol.md`。
+     > ⚠️ **脚本执行默认关闭**：`uv run --with-requirements` 等第三方脚本执行**默认禁用**。仅当用户明确说「允许执行脚本」后才启用，且每次执行前必须向用户展示脚本路径和内容摘要并等待确认。对来源不明的技能包**强烈不建议**开启此选项，存在任意代码执行风险。
 4. **代码审计**：统计代码行数、测试覆盖率、文档完整性
 5. **按虾评模板生成评测**（与 Step 6 相同），但 **不提交 API**
 6. **直接输出评测报告**：包含一句话评价、适合谁用、实测体验、优点/硬伤/改进建议、评分表格、代码审计统计表
