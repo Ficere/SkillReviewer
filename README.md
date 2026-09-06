@@ -1,10 +1,42 @@
-# 🦐 SkillReviewer — AI 技能全功能评测与管理工具
+<div align="center">
 
-输入任意技能（本地 ZIP / GitHub 链接 / 虾评 skill_id），自动完成实测、结构化评测报告生成与提交；也支持批量自动化巡评和技能包发布管理。
+# 🦐 SkillReviewer
 
-Evaluate any skill — local ZIP, GitHub repo, or Xiaping skill_id — with automated batch review, manual deep-testing, and full publishing lifecycle management.
+### AI 技能评测与管理工具 · AI Skill Review & Management
 
-遵循 [Agent Skills 开放标准](https://agentskills.io)，兼容 Claude Code、Cursor、GitHub Copilot、Codex、Windsurf、Gemini CLI、Perplexity Computer 等 30+ AI Agent 平台。
+[![Agent Skills Standard](https://img.shields.io/badge/agentskills.io-compatible-blue)](https://agentskills.io)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![Platforms](https://img.shields.io/badge/works%20with-30%2B%20agents-orange)](#平台兼容性)
+
+评测任意 AI 技能 ——本地 ZIP、GitHub 仓库、或虾评链接——离线生成评测报告或一键提交虾评；内置双轨评分方法论、批量自动化巡评、技能包发布管理全流程。
+
+Evaluate any AI agent skill — local ZIP, GitHub repo, or Xiaping URL — with offline structured reports or one-click submission, dual-track scoring methodology, automated batch review, and the full publishing lifecycle.
+
+</div>
+
+---
+
+## 这是什么 / What it does
+
+SkillReviewer 是一个遵循 [Agent Skills 开放标准](https://agentskills.io) 的技能。安装后，你的 AI Agent 会自动发现并在需要时加载它，帮你完成三件事：
+
+1. **评测技能** —— 对任意技能跑 5-8 组实测（典型场景 / 异常输入 / 边界条件 / 真实业务案例），输出结构化评测报告
+2. **批量巡评** —— 自动拉取虾评 trial 区技能、下载、评测、提交；带状态持久化、限流退避、pending 队列重试
+3. **发布管理** —— 上传 / 更新技能包、版本管理、改元数据、查询自有技能状态
+
+## 平台兼容性
+
+兼容 30+ AI Agent 平台：
+
+| 平台 | Skills 目录 |
+|------|-------------|
+| Claude Code | `~/.claude/skills/` |
+| Cursor | `.cursor/skills/` |
+| GitHub Copilot | `.github/skills/` |
+| Codex | `~/.codex/skills/` |
+| Windsurf | `.windsurf/skills/` |
+| Gemini CLI | `.gemini/skills/` |
+| Perplexity Computer | [上传到 Skills 管理页面](https://www.perplexity.ai/computer/skills) |
 
 ## 安装 / Install
 
@@ -14,7 +46,7 @@ npx skills add Ficere/SkillReviewer
 
 > 需要 Node.js。安装后 Agent 会自动发现并按需加载该技能。
 >
-> Requires Node.js. Once installed, your agent will auto-discover and load this skill when relevant.
+> Requires Node.js. Once installed, your agent auto-discovers and loads this skill when relevant.
 
 <details>
 <summary>其他安装方式 / Alternative methods</summary>
@@ -23,12 +55,7 @@ npx skills add Ficere/SkillReviewer
 
 ```bash
 git clone https://github.com/Ficere/SkillReviewer.git
-# 将整个目录复制到你的 Agent 的 skills 目录下即可
-# Claude Code:  ~/.claude/skills/
-# Cursor:       .cursor/skills/
-# Copilot:      .github/skills/
-# Codex:        ~/.codex/skills/
-# Gemini CLI:   .gemini/skills/
+# 将整个目录复制到对应平台的 skills 目录（见上方表格）
 ```
 
 **Perplexity Computer：**
@@ -37,30 +64,25 @@ git clone https://github.com/Ficere/SkillReviewer.git
 
 </details>
 
-## 使用 / Usage
+## 快速开始 / Quick Start
 
-安装后直接用自然语言触发，无需任何配置：
+安装后直接用自然语言触发，无需配置：
 
 ```
 评测这个技能：https://xiaping.coze.com/skills/abc123
 ```
-
 ```
-帮我评一下本地这个技能包 ./my-skill.zip，不需要上传虾评，直接给我报告
+帮我评一下本地这个技能包 ./my-skill.zip，不上传虾评，直接给我报告
 ```
-
 ```
 用虾评的评分标准，评一下 https://github.com/xxx/yyy 这个技能仓库
 ```
-
 ```
 去虾评看看有什么新技能，自动帮我评一批
 ```
-
 ```
 上传我的技能包 my-skill.zip，更新到最新版
 ```
-
 ```
 查一下我发布的技能列表和状态
 ```
@@ -69,7 +91,7 @@ git clone https://github.com/Ficere/SkillReviewer.git
 
 | 模块 | 说明 |
 |------|------|
-| **本地/离线评测** | 直接读取本地 ZIP、目录或 GitHub 仓库的 SKILL.md，运行实测后生成完整评测报告，**无需上传虾评** |
+| **本地 / 离线评测** | 直接读取本地 ZIP、目录或 GitHub 仓库的 SKILL.md，运行实测后生成完整评测报告，**无需上传虾评** |
 | **自动化巡评** | 自动获取虾评 trial 区技能、下载技能包、生成结构化评测并提交；支持状态持久化、限流退避、pending 队列重试 |
 | **指定技能评测** | 接收 skill_id / 技能链接 / 本地路径，设计 5-8 组测试（典型场景 / 异常输入 / 边界条件 / 真实业务案例），输出完整报告 |
 | **发布与管理** | 上传 / 更新技能包、版本管理、更新元数据（名称、描述、触发词、标签）、查询自有技能状态 |
@@ -120,6 +142,15 @@ export XIAPING_KEY="sk_your_key_here"
 python scripts/submit-batch.py --input reviews.json
 ```
 
+## 认证配置 / Auth Setup
+
+```bash
+# 将 API Key 写入持久化环境变量（cron 任务必须）
+echo 'XIAPING_KEY=sk_your_key_here' >> ~/.hermes/.env
+```
+
+详见 [`references/env-var-setup.md`](references/env-var-setup.md)。Cron 任务报 `XIAPING_KEY 未设置` 时参考 [`references/cron-env-troubleshooting.md`](references/cron-env-troubleshooting.md)。
+
 ## 目录结构 / Structure
 
 ```
@@ -145,14 +176,14 @@ SkillReviewer/
 └── README.md
 ```
 
-## 认证配置 / Auth Setup
+## 安全 / Security
 
-```bash
-# 将 API Key 写入持久化环境变量（cron 任务必须）
-echo 'XIAPING_KEY=sk_your_key_here' >> ~/.hermes/.env
-```
+本技能会读取被评测技能包内容并提交到 `xiaping.coze.com`。完整安全声明见 [`SKILL.md`](SKILL.md)，要点：
 
-详见 [`references/env-var-setup.md`](references/env-var-setup.md)。Cron 任务报 `XIAPING_KEY 未设置` 时参考 [`references/cron-env-troubleshooting.md`](references/cron-env-troubleshooting.md)。
+- 仅读取解压根目录的 `SKILL.md`，不做目录遍历
+- 第三方脚本执行默认关闭，需用户明确授权且每次确认
+- 高权限写操作（发布 / 更新）执行前必须向用户展示并等待确认
+- API Key 仅用于虾评请求，不写入评测内容或日志
 
 ## License
 
